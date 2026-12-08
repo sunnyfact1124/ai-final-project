@@ -10,8 +10,11 @@
 """
 import csv
 import sys
+from datetime import date, timedelta
 
 import config
+from matplotlib.font_manager import FontProperties
+import matplotlib.pyplot as plt
 
 
 def 읽기(경로):
@@ -55,6 +58,42 @@ def 출력하다(줄들):
     print("\n".join(줄들))
 
 
+def 주별_통계_계산하기(남김):
+    주별집계 = {}
+    for 날짜, _, 값 in 남김:
+        주차 = date.fromisoformat(날짜).isocalendar()[:2]
+        if 주차 not in 주별집계:
+            주별집계[주차] = [0, 0]
+        주별집계[주차][0] += 값
+        주별집계[주차][1] += 1
+
+    정렬된주차들 = sorted(주별집계)
+    if not 정렬된주차들:
+        return []
+
+    첫주월요일 = date.fromisocalendar(
+        정렬된주차들[0][0], 정렬된주차들[0][1], 1)
+    마지막주월요일 = date.fromisocalendar(
+        정렬된주차들[-1][0], 정렬된주차들[-1][1], 1)
+    전체주수 = (마지막주월요일 - 첫주월요일).days // 7 + 1
+
+    주별통계 = []
+    for 주차번호 in range(전체주수):
+        주월요일 = 첫주월요일 + timedelta(weeks=주차번호)
+        연도, 주, _ = 주월요일.isocalendar()
+        주간합계, 주간건수 = 주별집계.get((연도, 주), (0, 0))
+        주간평균 = 주간합계 / 주간건수 if 주간건수 else 0
+        주별통계.append((
+            주차번호 + 1,
+            주월요일,
+            주월요일 + timedelta(days=6),
+            주간합계,
+            주간건수,
+            주간평균,
+        ))
+    return 주별통계
+
+
 def 분석하고_출력하기(남김, 설정):
     """분류별 합계 · 건수 · 최댓값과 전체 평균을 화면에 찍는다."""
     단위 = 설정["단위"]
@@ -88,7 +127,43 @@ def 분석하고_출력하기(남김, 설정):
         ])
     else:
         출력줄들.extend(["", "전체 평균: 분석할 행이 없습니다"])
+
+    출력줄들.extend(["", "[주별 소비 합계와 1회 평균]"])
+    for 주차번호, _, _, 주간합계, 주간건수, 주간평균 in 주별_통계_계산하기(남김):
+        출력줄들.append(
+            "  W%02d 총액 %s %s / %d건 / 1회 평균 %.1f %s"
+            % (주차번호, format(주간합계, ","), 단위,
+               주간건수, 주간평균, 단위))
     출력하다(출력줄들)
+
+
+def 그래프_생성(남김, 설정):
+    """주별 1회 평균 소비 금액 막대그래프를 표시한다."""
+    주별통계 = 주별_통계_계산하기(남김)
+    그래프폭 = max(10, len(주별통계) * 1.5)
+    그림, 축 = plt.subplots(figsize=(그래프폭, 6))
+    한글폰트 = FontProperties(family="Malgun Gothic")
+
+    if 주별통계:
+        positions = list(range(len(주별통계)))
+        periods = [
+            "%s~%s" % (시작.strftime("%Y.%m.%d"), 끝.strftime("%Y.%m.%d"))
+            for _, 시작, 끝, _, _, _ in 주별통계
+        ]
+        averages = [주간평균 for _, _, _, _, _, 주간평균 in 주별통계]
+        축.bar(positions, averages, color="steelblue")
+        축.set_xticks(positions)
+        축.set_xticklabels(periods, rotation=45, ha="right")
+    else:
+        축.text(
+            0.5, 0.5, "분석할 소비 기록이 없습니다",
+            ha="center", va="center", transform=축.transAxes,
+            fontproperties=한글폰트)
+
+    축.set_xlabel("기간별 1회 평균 소비 금액", fontproperties=한글폰트)
+    축.set_ylabel("소비 금액", fontproperties=한글폰트)
+    그림.tight_layout()
+    plt.show()
 
 
 def main():
@@ -111,6 +186,7 @@ def main():
     ])
 
     분석하고_출력하기(남김, 설정)
+    그래프_생성(남김, 설정)
 
 
 if __name__ == "__main__":
