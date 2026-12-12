@@ -13,7 +13,7 @@
 python main.py
 ```
 파이썬을 설치합니다.
-만약 matplotlib이 설치되어 있지 않다면
+가상공간을 만든 후 만약 matplotlib이 설치되어 있지 않다면
 터미널에 py -m pip install matplotlib를 실행합니다. matplotlib을 설치하는 명령어입니다.
 이후 위 명령어를 치면 파일이 실행됩니다.
 (고른 도메인을 바꾸려면 `config.py` 의 `사용할_도메인` 을 고치세요.)
@@ -51,4 +51,5 @@ python main.py
 ```bash
 pytest test_project.py -o "python_functions=*"
 ```
+pytest를 설치한 후 해당 코드를 입력하십시오.
 테스트 3개. 분류의 공백 제거, 경계값 오류 제거, 합계 오류 제거
